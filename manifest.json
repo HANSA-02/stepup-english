@@ -1,0 +1,26 @@
+{
+  "name": "StepUp English — 노베이스부터 밴쿠버 회화·토익 700+",
+  "short_name": "StepUp Eng",
+  "description": "완전 기초부터 밴쿠버 실전 회화, 토익 700+까지 오프라인에서도 학습하는 개인 맞춤형 영어 PWA",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f6f8fa",
+  "theme_color": "#58CC02",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

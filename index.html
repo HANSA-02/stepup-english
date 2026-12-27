@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#58CC02" />
+  <meta name="description" content="노베이스부터 밴쿠버 실전 회화, 토익 700+까지 단계별로 배우는 오프라인 지원 영어 학습 PWA" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="StepUp English" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <title>StepUp English — 노베이스 → 밴쿠버 회화 → 토익 700+</title>
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <header id="top-bar" class="top-bar" aria-label="상단 학습 상태"></header>
+
+    <main id="main-content" class="main-content" tabindex="-1"></main>
+
+    <nav id="bottom-nav" class="bottom-nav" aria-label="주요 메뉴"></nav>
+  </div>
+
+  <div id="lesson-overlay" class="lesson-overlay hidden" role="dialog" aria-modal="true" aria-label="레슨 플레이어"></div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
