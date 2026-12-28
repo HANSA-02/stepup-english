@@ -1,4 +1,5 @@
 import { getLessonById } from './curriculum/index.js';
+import { ENGLISH_VOCAB } from './data/vocab.js';
 import {
   createInitialState,
   exportStateJson,
@@ -16,13 +17,15 @@ import {
   renderPhrasebookView,
   renderProgressView,
   renderReviewView,
-  renderTopBar
+  renderTopBar,
+  renderVocabView
 } from './ui/views.js';
 
 const appState = {
   data: loadState(),
   activeTab: 'learn',
   selectedStage: 1,
+  vocabFilter: { level: 'all', status: 'all', query: '' },
   phraseFilter: { category: 'all', query: '' },
   session: null,
   deferredPrompt: null
@@ -96,6 +99,96 @@ function startLesson(lessonId) {
   render();
 }
 
+function getCombinedVocab() {
+  const customList = (appState.data.customVocab || []).map((v) => ({ ...v, level: 'custom', isCustom: true }));
+  return [...ENGLISH_VOCAB, ...customList];
+}
+
+function getFilteredVocab() {
+  const { level = 'all', status = 'all', query = '' } = appState.vocabFilter;
+  const q = query.trim().toLowerCase();
+  const masteredSet = new Set(appState.data.vocabMastered || []);
+  return getCombinedVocab().filter((v) => {
+    if (level === 'custom' && !v.isCustom) return false;
+    if (level !== 'all' && level !== 'custom' && v.level !== level) return false;
+    if (status === 'unmastered' && masteredSet.has(v.id)) return false;
+    if (status === 'mastered' && !masteredSet.has(v.id)) return false;
+    if (!q) return true;
+    return (
+      v.word.toLowerCase().includes(q) ||
+      (v.pron || '').toLowerCase().includes(q) ||
+      v.meaning.toLowerCase().includes(q)
+    );
+  });
+}
+
+function startFlashcards() {
+  const list = getFilteredVocab();
+  if (!list.length) return;
+  const masteredSet = new Set(appState.data.vocabMastered || []);
+  const ordered = [
+    ...shuffleArray(list.filter((v) => !masteredSet.has(v.id))),
+    ...shuffleArray(list.filter((v) => masteredSet.has(v.id)))
+  ];
+  appState.session = {
+    mode: 'flashcard',
+    cards: ordered,
+    index: 0,
+    flipped: false,
+    masteredThisRun: 0
+  };
+  render();
+  speech.speak(ordered[0].word, appState.data.settings.speechRate);
+}
+
+function startVocabQuiz() {
+  const all = getCombinedVocab();
+  if (all.length < 4) return;
+  const pool = getFilteredVocab();
+  const source = pool.length >= 4 ? pool : all;
+  const picked = shuffleArray(source).slice(0, 8);
+
+  const questions = picked.map((v, idx) => {
+    const distractors = shuffleArray(all.filter((o) => o.id !== v.id && o.meaning !== v.meaning))
+      .slice(0, 3)
+      .map((o) => o.meaning);
+    const options = shuffleArray([v.meaning, ...distractors]);
+    return {
+      id: `vq-${v.id}-${idx}`,
+      type: 'choice',
+      grammarTag: '단어 퀴즈',
+      prompt: '다음 영어 단어/표현의 알맞은 뜻은?',
+      stem: v.word,
+      audioText: v.word,
+      pronunciation: v.pron || '',
+      options,
+      answerIndex: options.indexOf(v.meaning),
+      explanation: `${v.word}: ${v.meaning}${v.example ? ` — 예: ${v.example}` : ''}`,
+      isEphemeralVocab: true
+    };
+  });
+
+  const session = {
+    lesson: {
+      id: 'vocab-quiz',
+      title: '단어장 스피드 퀴즈',
+      xp: questions.length * 3
+    },
+    isReview: true,
+    mode: 'quiz',
+    queue: questions,
+    totalInitial: questions.length,
+    index: 0,
+    firstTryCorrect: 0,
+    attemptedInitial: new Set(),
+    earnedXp: 0,
+    showMidGuide: false
+  };
+  resetQuestionInputs(session);
+  appState.session = session;
+  render();
+}
+
 function startReviewSession() {
   const due = getDueReviewQuestions(appState.data.questionStats).slice(0, 10);
   if (!due.length) return;
@@ -152,7 +245,9 @@ function checkCurrentAnswer() {
     if (correct) s.firstTryCorrect += 1;
   }
 
-  appState.data.questionStats = updateQuestionSRS(appState.data.questionStats, q.id, correct);
+  if (!q.isEphemeralVocab) {
+    appState.data.questionStats = updateQuestionSRS(appState.data.questionStats, q.id, correct);
+  }
 
   if (correct) {
     speech.playTone('correct', appState.data.settings.soundEffects);
@@ -215,6 +310,8 @@ function render() {
 
   if (appState.activeTab === 'learn') {
     mainEl.innerHTML = renderLearnView(appState.data, appState.selectedStage);
+  } else if (appState.activeTab === 'vocab') {
+    mainEl.innerHTML = renderVocabView(appState.data, appState.vocabFilter);
   } else if (appState.activeTab === 'review') {
     mainEl.innerHTML = renderReviewView(appState.data);
   } else if (appState.activeTab === 'phrasebook') {
@@ -253,6 +350,73 @@ document.addEventListener('click', (e) => {
     startLesson(target.dataset.lessonId);
   } else if (action === 'start-review') {
     startReviewSession();
+  } else if (action === 'start-flashcards') {
+    startFlashcards();
+  } else if (action === 'start-vocab-quiz') {
+    startVocabQuiz();
+  } else if (action === 'flip-flashcard') {
+    if (appState.session?.mode === 'flashcard') {
+      appState.session.flipped = !appState.session.flipped;
+      render();
+    }
+  } else if (action === 'flashcard-answer') {
+    const s = appState.session;
+    if (!s || s.mode !== 'flashcard') return;
+    const card = s.cards[s.index];
+    const mastered = target.dataset.mastered === 'true';
+    const list = new Set(appState.data.vocabMastered || []);
+    if (mastered) {
+      list.add(card.id);
+      s.masteredThisRun += 1;
+      speech.playTone('correct', appState.data.settings.soundEffects);
+    } else {
+      list.delete(card.id);
+    }
+    appState.data.vocabMastered = [...list];
+    saveState(appState.data);
+
+    if (s.index + 1 >= s.cards.length) {
+      const xpEarned = Math.max(10, s.masteredThisRun * 2 + 5);
+      appState.data = recordStudySession(appState.data, xpEarned);
+      saveState(appState.data);
+      speech.playTone('complete', appState.data.settings.soundEffects);
+      appState.session = {
+        mode: 'summary',
+        isReview: true,
+        lesson: { title: `플래시카드 ${s.cards.length}개 학습` },
+        totalInitial: s.cards.length,
+        firstTryCorrect: s.masteredThisRun,
+        earnedXp: xpEarned
+      };
+      render();
+    } else {
+      s.index += 1;
+      s.flipped = false;
+      render();
+      speech.speak(s.cards[s.index].word, appState.data.settings.speechRate);
+    }
+  } else if (action === 'filter-vocab-level') {
+    appState.vocabFilter.level = target.dataset.level;
+    render();
+  } else if (action === 'filter-vocab-status') {
+    appState.vocabFilter.status = target.dataset.status;
+    render();
+  } else if (action === 'toggle-vocab-mastered') {
+    const id = target.dataset.id;
+    const list = appState.data.vocabMastered || [];
+    const idx = list.indexOf(id);
+    if (idx >= 0) list.splice(idx, 1);
+    else list.push(id);
+    appState.data.vocabMastered = list;
+    saveState(appState.data);
+    render();
+  } else if (action === 'delete-custom-vocab') {
+    const id = target.dataset.id;
+    appState.data.customVocab = (appState.data.customVocab || []).filter((v) => v.id !== id);
+    appState.data.vocabMastered = (appState.data.vocabMastered || []).filter((mid) => mid !== id);
+    saveState(appState.data);
+    showToast('단어를 삭제했습니다.');
+    render();
   } else if (action === 'close-lesson' || action === 'finish-lesson') {
     appState.session = null;
     render();
@@ -408,6 +572,15 @@ document.addEventListener('input', (e) => {
       restored.focus();
       restored.setSelectionRange(caretPos, caretPos);
     }
+  } else if (e.target.id === 'vocab-search') {
+    appState.vocabFilter.query = e.target.value;
+    const caretPos = e.target.selectionStart;
+    render();
+    const restored = document.getElementById('vocab-search');
+    if (restored) {
+      restored.focus();
+      restored.setSelectionRange(caretPos, caretPos);
+    }
   }
 });
 
@@ -466,6 +639,23 @@ document.addEventListener('submit', (e) => {
     saveState(appState.data);
     appState.phraseFilter.category = 'custom';
     showToast('나만의 표현장에 저장했습니다!');
+    render();
+  } else if (e.target.id === 'custom-vocab-form') {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const word = String(fd.get('word') || '').trim();
+    const pron = String(fd.get('pron') || '').trim();
+    const meaning = String(fd.get('meaning') || '').trim();
+    const example = String(fd.get('example') || '').trim();
+    if (!word || !meaning) return;
+
+    appState.data.customVocab = [
+      { id: `cv-${Date.now()}`, word, pron, pos: '내 단어', meaning, example, exampleKo: '' },
+      ...(appState.data.customVocab || [])
+    ];
+    saveState(appState.data);
+    appState.vocabFilter.level = 'custom';
+    showToast('단어장에 새 단어를 추가했습니다!');
     render();
   }
 });

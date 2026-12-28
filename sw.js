@@ -1,4 +1,4 @@
-const CACHE_NAME = 'stepup-english-cache-v1';
+const CACHE_NAME = 'stepup-english-cache-v2';
 
 const ASSETS_TO_CACHE = [
   './',
@@ -11,6 +11,7 @@ const ASSETS_TO_CACHE = [
   './js/core/srs.js',
   './js/core/speech.js',
   './js/data/phrasebook.js',
+  './js/data/vocab.js',
   './js/curriculum/index.js',
   './js/curriculum/stage1-basics.js',
   './js/curriculum/stage2-vancouver.js',

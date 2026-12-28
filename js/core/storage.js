@@ -28,6 +28,8 @@ export function createInitialState(now = new Date()) {
     questionStats: {}, // { [questionId]: { box, nextReviewDate, wrongCount, rightCount, lastAnsweredAt } }
     favoritePhrases: [],
     customPhrases: [], // { id, en, pron, ko, note }
+    vocabMastered: [],
+    customVocab: [],
     settings: {
       showKoreanPronunciation: true,
       unlimitedHearts: true, // Friendly default for zero-base learners, toggleable!
@@ -54,7 +56,9 @@ export function loadState(storage = globalThis.localStorage, now = new Date()) {
       completedLessons: parsed.completedLessons || {},
       questionStats: parsed.questionStats || {},
       favoritePhrases: Array.isArray(parsed.favoritePhrases) ? parsed.favoritePhrases : [],
-      customPhrases: Array.isArray(parsed.customPhrases) ? parsed.customPhrases : []
+      customPhrases: Array.isArray(parsed.customPhrases) ? parsed.customPhrases : [],
+      vocabMastered: Array.isArray(parsed.vocabMastered) ? parsed.vocabMastered : [],
+      customVocab: Array.isArray(parsed.customVocab) ? parsed.customVocab : []
     };
     return refreshDailyCounters(merged, now);
   } catch {
@@ -153,7 +157,9 @@ export function parseImportedState(jsonText, now = new Date()) {
       completedLessons: payload.completedLessons || {},
       questionStats: payload.questionStats || {},
       favoritePhrases: Array.isArray(payload.favoritePhrases) ? payload.favoritePhrases : [],
-      customPhrases: Array.isArray(payload.customPhrases) ? payload.customPhrases : []
+      customPhrases: Array.isArray(payload.customPhrases) ? payload.customPhrases : [],
+      vocabMastered: Array.isArray(payload.vocabMastered) ? payload.vocabMastered : [],
+      customVocab: Array.isArray(payload.customVocab) ? payload.customVocab : []
     },
     now
   );

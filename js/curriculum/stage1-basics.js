@@ -775,7 +775,7 @@ export const STAGE_1 = {
               id: 'u4-l1-q3',
               type: 'tile_order',
               grammarTag: '기간 말하기',
-              prompt: '"걸어서 약 10분 걸려요"를 조합하세요.',
+              prompt: '"걸어서 약 10분 정도예요"를 조합하세요.',
               stem: '걸어서 약 10분 정도예요.',
               audioText: 'About ten minutes on foot.',
               pronunciation: '어바웃 텐 미닛츠 온 풋',

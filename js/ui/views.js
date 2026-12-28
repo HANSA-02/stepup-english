@@ -1,5 +1,6 @@
 import { CURRICULUM } from '../curriculum/index.js';
 import { PHRASEBOOK_CATEGORIES, VANCOUVER_PHRASES } from '../data/phrasebook.js';
+import { ENGLISH_VOCAB, VOCAB_LEVELS } from '../data/vocab.js';
 import { getDaysUntilTrip } from '../core/storage.js';
 import {
   estimateLevelProgress,
@@ -50,9 +51,10 @@ export function renderTopBar(state, canInstallPwa) {
 export function renderBottomNav(activeTab, dueCount) {
   const tabs = [
     { id: 'learn', icon: '🗺️', label: '학습' },
+    { id: 'vocab', icon: '📇', label: '단어장' },
     { id: 'review', icon: '🔁', label: '복습', badge: dueCount > 0 ? dueCount : 0 },
-    { id: 'phrasebook', icon: '🍁', label: '밴쿠버 회화' },
-    { id: 'progress', icon: '📊', label: '진도·설정' }
+    { id: 'phrasebook', icon: '🍁', label: '회화집' },
+    { id: 'progress', icon: '📊', label: '설정' }
   ];
 
   return `
@@ -180,6 +182,145 @@ export function renderLearnView(state, selectedStageNumber) {
         `;
       })
       .join('')}
+  `;
+}
+
+export function renderVocabView(state, vocabFilter) {
+  const { level = 'all', status = 'all', query = '' } = vocabFilter;
+  const q = query.trim().toLowerCase();
+  const masteredSet = new Set(state.vocabMastered || []);
+  const customList = (state.customVocab || []).map((v) => ({ ...v, level: 'custom', isCustom: true }));
+  const allVocab = [...ENGLISH_VOCAB, ...customList];
+
+  const masteredCount = allVocab.filter((v) => masteredSet.has(v.id)).length;
+  const pct = allVocab.length > 0 ? Math.round((masteredCount / allVocab.length) * 100) : 0;
+
+  const filtered = allVocab.filter((v) => {
+    if (level === 'custom' && !v.isCustom) return false;
+    if (level !== 'all' && level !== 'custom' && v.level !== level) return false;
+    if (status === 'unmastered' && masteredSet.has(v.id)) return false;
+    if (status === 'mastered' && !masteredSet.has(v.id)) return false;
+    if (!q) return true;
+    return (
+      v.word.toLowerCase().includes(q) ||
+      (v.pron || '').toLowerCase().includes(q) ||
+      v.meaning.toLowerCase().includes(q)
+    );
+  });
+
+  const levelChips = [
+    ...VOCAB_LEVELS,
+    { id: 'custom', label: `내 단어 (${customList.length})`, icon: '✍️' }
+  ];
+
+  return `
+    <section class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div>
+          <h2 style="margin:0 0 4px;font-size:1.2rem;">📇 영어 핵심 단어장 (기초 → 밴쿠버 → 토익 700+)</h2>
+          <div style="font-size:0.86rem;color:var(--text-muted);">
+            암기 완료 <strong>${masteredCount} / ${allVocab.length}개</strong> (${pct}%)
+          </div>
+        </div>
+      </div>
+      <div class="progress-track" style="margin:10px 0 14px;height:10px;">
+        <div class="progress-fill" style="width:${pct}%"></div>
+      </div>
+      <div class="grid-2">
+        <button class="btn btn-primary btn-sm" data-action="start-flashcards" ${filtered.length === 0 ? 'disabled' : ''}>
+          📇 플래시카드 암기 (${filtered.length}개)
+        </button>
+        <button class="btn btn-secondary btn-sm" data-action="start-vocab-quiz" ${allVocab.length < 4 ? 'disabled' : ''}>
+          ⚡ 단어 스피드 퀴즈
+        </button>
+      </div>
+    </section>
+
+    <section class="card">
+      <input
+        type="search"
+        class="text-input"
+        id="vocab-search"
+        placeholder="영단어·발음·뜻 검색 (예: deadline, 화장실, 예약)"
+        value="${escapeHtml(query)}"
+      />
+      <div class="chips-row" style="margin-top:10px;">
+        ${levelChips
+          .map(
+            (c) => `
+            <button class="chip ${level === c.id ? 'active' : ''}" data-action="filter-vocab-level" data-level="${c.id}">
+              ${c.icon} ${escapeHtml(c.label)}
+            </button>
+          `
+          )
+          .join('')}
+      </div>
+      <div class="chips-row" style="margin-top:8px;">
+        <button class="chip ${status === 'all' ? 'active' : ''}" data-action="filter-vocab-status" data-status="all">전체 보기</button>
+        <button class="chip ${status === 'unmastered' ? 'active' : ''}" data-action="filter-vocab-status" data-status="unmastered">미암기만</button>
+        <button class="chip ${status === 'mastered' ? 'active' : ''}" data-action="filter-vocab-status" data-status="mastered">암기완료만</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <details>
+        <summary style="font-weight:800;cursor:pointer;">➕ 나만의 단어 직접 추가하기</summary>
+        <form id="custom-vocab-form" style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">
+          <input name="word" class="text-input" placeholder="영단어/숙어 (예: complimentary)" required />
+          <input name="pron" class="text-input" placeholder="한글 발음 메모 (선택: 컴플리멘터리)" />
+          <input name="meaning" class="text-input" placeholder="뜻 (예: 무료로 제공되는)" required />
+          <input name="example" class="text-input" placeholder="예문 (선택: Wi-Fi is complimentary.)" />
+          <button type="submit" class="btn btn-primary btn-sm">단어장에 추가</button>
+        </form>
+      </details>
+    </section>
+
+    <section style="display:flex;flex-direction:column;gap:10px;">
+      ${
+        filtered.length === 0
+          ? `<div class="card"><p style="margin:0;color:var(--text-muted);">조건에 맞는 단어가 없습니다.</p></div>`
+          : filtered
+              .map((v) => {
+                const isDone = masteredSet.has(v.id);
+                return `
+                  <div class="phrase-card ${isDone ? 'vocab-mastered' : ''}">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+                      <div>
+                        <span style="font-size:1.15rem;font-weight:900;">${escapeHtml(v.word)}</span>
+                        ${v.pos ? `<span class="tag tag-xp" style="margin-left:6px;">${escapeHtml(v.pos)}</span>` : ''}
+                      </div>
+                      <div style="display:flex;gap:6px;flex-shrink:0;">
+                        <button class="btn ${isDone ? 'btn-primary' : 'btn-ghost'} btn-sm" data-action="toggle-vocab-mastered" data-id="${escapeHtml(v.id)}">
+                          ${isDone ? '✓ 암기완료' : '암기 체크'}
+                        </button>
+                        ${
+                          v.isCustom
+                            ? `<button class="btn btn-ghost btn-sm" data-action="delete-custom-vocab" data-id="${escapeHtml(v.id)}" title="삭제">🗑️</button>`
+                            : ''
+                        }
+                      </div>
+                    </div>
+                    ${state.settings.showKoreanPronunciation && v.pron ? `<div class="pron-hint">[${escapeHtml(v.pron)}]</div>` : ''}
+                    <div class="phrase-ko" style="font-size:1rem;">${escapeHtml(v.meaning)}</div>
+                    ${
+                      v.example
+                        ? `<div class="phrase-note">
+                            예문: ${escapeHtml(v.example)}
+                            ${v.exampleKo ? `<br/>해석: ${escapeHtml(v.exampleKo)}` : ''}
+                          </div>`
+                        : ''
+                    }
+                    <div style="display:flex;gap:8px;margin-top:4px;flex-wrap:wrap;">
+                      <button class="btn btn-secondary btn-sm" data-action="speak" data-text="${escapeHtml(v.word)}" data-rate="1">🔊 단어</button>
+                      <button class="btn btn-ghost btn-sm" data-action="speak" data-text="${escapeHtml(v.word)}" data-rate="0.7">🐢 천천히</button>
+                      ${v.example ? `<button class="btn btn-ghost btn-sm" data-action="speak" data-text="${escapeHtml(v.example)}" data-rate="1">🔊 예문</button>` : ''}
+                    </div>
+                  </div>
+                `;
+              })
+              .join('')
+      }
+    </section>
   `;
 }
 
@@ -489,6 +630,60 @@ export function renderProgressView(state) {
 
 export function renderLessonOverlay(session, state) {
   if (!session) return '';
+
+  if (session.mode === 'flashcard') {
+    const card = session.cards[session.index];
+    const pct = Math.round(((session.index + (session.flipped ? 1 : 0)) / session.cards.length) * 100);
+    const isDone = (state.vocabMastered || []).includes(card.id);
+    return `
+      <div class="lesson-shell">
+        <div class="lesson-topbar">
+          <button class="icon-btn" data-action="close-lesson" aria-label="닫기">✕</button>
+          <div class="progress-track" style="flex:1;"><div class="progress-fill" style="width:${pct}%"></div></div>
+          <span style="font-weight:800;font-size:0.9rem;">${session.index + 1} / ${session.cards.length}</span>
+        </div>
+        <div class="lesson-body" style="justify-content:center;">
+          <div class="flashcard" data-action="flip-flashcard">
+            <span class="tag tag-xp">${escapeHtml(card.pos || '핵심 어휘')} · 탭해서 뒤집기</span>
+            <div class="flashcard-word">${escapeHtml(card.word)}</div>
+            ${
+              state.settings.showKoreanPronunciation && card.pron
+                ? `<div class="pron-hint">[${escapeHtml(card.pron)}]</div>`
+                : ''
+            }
+            ${
+              session.flipped
+                ? `<div class="flashcard-meaning">${escapeHtml(card.meaning)}</div>
+                   ${
+                     card.example
+                       ? `<div class="flashcard-example">
+                            <div><strong>${escapeHtml(card.example)}</strong></div>
+                            ${card.exampleKo ? `<div style="color:var(--text-muted);margin-top:4px;">${escapeHtml(card.exampleKo)}</div>` : ''}
+                          </div>`
+                       : ''
+                   }`
+                : `<div style="color:var(--text-muted);font-size:0.9rem;">카드를 터치하면 뜻과 예문이 보입니다</div>`
+            }
+          </div>
+
+          <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-sm" data-action="speak" data-text="${escapeHtml(card.word)}" data-rate="1">🔊 단어 듣기</button>
+            <button class="btn btn-ghost btn-sm" data-action="speak" data-text="${escapeHtml(card.word)}" data-rate="0.7">🐢 천천히</button>
+            ${card.example ? `<button class="btn btn-ghost btn-sm" data-action="speak" data-text="${escapeHtml(card.example)}" data-rate="1">🔊 예문 듣기</button>` : ''}
+          </div>
+
+          <div class="grid-2">
+            <button class="btn btn-ghost" data-action="flashcard-answer" data-mastered="false">
+              🔁 아직 헷갈려요
+            </button>
+            <button class="btn btn-primary" data-action="flashcard-answer" data-mastered="true">
+              ${isDone ? '✓ 계속 암기완료' : '✅ 외웠어요!'}
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
 
   if (session.mode === 'guide') {
     const g = session.lesson.guide;

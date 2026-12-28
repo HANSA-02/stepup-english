@@ -20,6 +20,7 @@ import {
 } from '../js/core/srs.js';
 import { normalizeEnglishText } from '../js/core/speech.js';
 import { VANCOUVER_PHRASES } from '../js/data/phrasebook.js';
+import { ENGLISH_VOCAB } from '../js/data/vocab.js';
 
 // 1. Verify curriculum structure & integrity
 assert.equal(CURRICULUM.length, 4, 'Should have 4 progressive stages');
@@ -57,6 +58,13 @@ for (const lesson of lessons) {
 assert.equal(getAllQuestions().size, questionIds.size);
 assert.ok(getLessonById('u1-l1'), 'Lookup u1-l1 works');
 assert.ok(VANCOUVER_PHRASES.length >= 20, 'Phrasebook has >= 20 phrases');
+assert.ok(ENGLISH_VOCAB.length >= 35, 'Vocab deck has >= 35 entries');
+const vocabIds = new Set();
+for (const v of ENGLISH_VOCAB) {
+  assert.ok(!vocabIds.has(v.id), `Duplicate vocab id: ${v.id}`);
+  vocabIds.add(v.id);
+  assert.ok(v.word && v.meaning, `Missing word/meaning in ${v.id}`);
+}
 
 // 2. Verify storage, streak, D-Day, and JSON export/import
 class MemoryStorage {
@@ -85,10 +93,12 @@ stDay2 = recordStudySession(stDay2, 15, day2);
 assert.equal(stDay2.streak, 2);
 assert.equal(stDay2.xp, 35);
 
+stDay2.vocabMastered = ['ev-1'];
 const exported = exportStateJson(stDay2);
 const imported = parseImportedState(exported, day2);
 assert.equal(imported.xp, 35);
 assert.equal(imported.streak, 2);
+assert.deepEqual(imported.vocabMastered, ['ev-1']);
 
 // 3. Verify SRS & Level / TOEIC estimation
 let qStats = {};
