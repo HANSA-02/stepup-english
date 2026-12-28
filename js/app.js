@@ -14,10 +14,12 @@ import {
   renderBottomNav,
   renderLearnView,
   renderLessonOverlay,
+  renderPhraseListItems,
   renderPhrasebookView,
   renderProgressView,
   renderReviewView,
   renderTopBar,
+  renderVocabListItems,
   renderVocabView
 } from './ui/views.js';
 
@@ -565,22 +567,12 @@ document.addEventListener('input', (e) => {
     if (checkBtn) checkBtn.disabled = !e.target.value.trim();
   } else if (e.target.id === 'phrase-search') {
     appState.phraseFilter.query = e.target.value;
-    const caretPos = e.target.selectionStart;
-    render();
-    const restored = document.getElementById('phrase-search');
-    if (restored) {
-      restored.focus();
-      restored.setSelectionRange(caretPos, caretPos);
-    }
+    const listEl = document.getElementById('phrase-list');
+    if (listEl) listEl.innerHTML = renderPhraseListItems(appState.data, appState.phraseFilter);
   } else if (e.target.id === 'vocab-search') {
     appState.vocabFilter.query = e.target.value;
-    const caretPos = e.target.selectionStart;
-    render();
-    const restored = document.getElementById('vocab-search');
-    if (restored) {
-      restored.focus();
-      restored.setSelectionRange(caretPos, caretPos);
-    }
+    const listEl = document.getElementById('vocab-list');
+    if (listEl) listEl.innerHTML = renderVocabListItems(appState.data, appState.vocabFilter);
   }
 });
 
@@ -666,6 +658,7 @@ document.addEventListener('keydown', (e) => {
   if (!s || s.mode !== 'quiz') return;
   const q = s.queue[s.index];
 
+  if (e.isComposing || e.keyCode === 229) return;
   if (e.key === 'Enter') {
     e.preventDefault();
     if (s.checked) advanceQuestion();

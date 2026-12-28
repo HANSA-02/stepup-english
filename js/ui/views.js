@@ -185,15 +185,12 @@ export function renderLearnView(state, selectedStageNumber) {
   `;
 }
 
-export function renderVocabView(state, vocabFilter) {
+export function renderVocabListItems(state, vocabFilter) {
   const { level = 'all', status = 'all', query = '' } = vocabFilter;
   const q = query.trim().toLowerCase();
   const masteredSet = new Set(state.vocabMastered || []);
   const customList = (state.customVocab || []).map((v) => ({ ...v, level: 'custom', isCustom: true }));
   const allVocab = [...ENGLISH_VOCAB, ...customList];
-
-  const masteredCount = allVocab.filter((v) => masteredSet.has(v.id)).length;
-  const pct = allVocab.length > 0 ? Math.round((masteredCount / allVocab.length) * 100) : 0;
 
   const filtered = allVocab.filter((v) => {
     if (level === 'custom' && !v.isCustom) return false;
@@ -207,6 +204,61 @@ export function renderVocabView(state, vocabFilter) {
       v.meaning.toLowerCase().includes(q)
     );
   });
+
+  if (filtered.length === 0) {
+    return `<div class="card"><p style="margin:0;color:var(--text-muted);">조건에 맞는 단어가 없습니다.</p></div>`;
+  }
+
+  return filtered
+    .map((v) => {
+      const isDone = masteredSet.has(v.id);
+      return `
+        <div class="phrase-card ${isDone ? 'vocab-mastered' : ''}">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+            <div>
+              <span style="font-size:1.15rem;font-weight:900;">${escapeHtml(v.word)}</span>
+              ${v.pos ? `<span class="tag tag-xp" style="margin-left:6px;">${escapeHtml(v.pos)}</span>` : ''}
+            </div>
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              <button class="btn ${isDone ? 'btn-primary' : 'btn-ghost'} btn-sm" data-action="toggle-vocab-mastered" data-id="${escapeHtml(v.id)}">
+                ${isDone ? '✓ 암기완료' : '암기 체크'}
+              </button>
+              ${
+                v.isCustom
+                  ? `<button class="btn btn-ghost btn-sm" data-action="delete-custom-vocab" data-id="${escapeHtml(v.id)}" title="삭제">🗑️</button>`
+                  : ''
+              }
+            </div>
+          </div>
+          ${state.settings.showKoreanPronunciation && v.pron ? `<div class="pron-hint">[${escapeHtml(v.pron)}]</div>` : ''}
+          <div class="phrase-ko" style="font-size:1rem;">${escapeHtml(v.meaning)}</div>
+          ${
+            v.example
+              ? `<div class="phrase-note">
+                  예문: ${escapeHtml(v.example)}
+                  ${v.exampleKo ? `<br/>해석: ${escapeHtml(v.exampleKo)}` : ''}
+                </div>`
+              : ''
+          }
+          <div style="display:flex;gap:8px;margin-top:4px;flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-sm" data-action="speak" data-text="${escapeHtml(v.word)}" data-rate="1">🔊 단어</button>
+            <button class="btn btn-ghost btn-sm" data-action="speak" data-text="${escapeHtml(v.word)}" data-rate="0.7">🐢 천천히</button>
+            ${v.example ? `<button class="btn btn-ghost btn-sm" data-action="speak" data-text="${escapeHtml(v.example)}" data-rate="1">🔊 예문</button>` : ''}
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+export function renderVocabView(state, vocabFilter) {
+  const { level = 'all', status = 'all', query = '' } = vocabFilter;
+  const masteredSet = new Set(state.vocabMastered || []);
+  const customList = (state.customVocab || []).map((v) => ({ ...v, level: 'custom', isCustom: true }));
+  const allVocab = [...ENGLISH_VOCAB, ...customList];
+
+  const masteredCount = allVocab.filter((v) => masteredSet.has(v.id)).length;
+  const pct = allVocab.length > 0 ? Math.round((masteredCount / allVocab.length) * 100) : 0;
 
   const levelChips = [
     ...VOCAB_LEVELS,
@@ -227,8 +279,8 @@ export function renderVocabView(state, vocabFilter) {
         <div class="progress-fill" style="width:${pct}%"></div>
       </div>
       <div class="grid-2">
-        <button class="btn btn-primary btn-sm" data-action="start-flashcards" ${filtered.length === 0 ? 'disabled' : ''}>
-          📇 플래시카드 암기 (${filtered.length}개)
+        <button class="btn btn-primary btn-sm" data-action="start-flashcards" ${allVocab.length === 0 ? 'disabled' : ''}>
+          📇 플래시카드 암기 시작
         </button>
         <button class="btn btn-secondary btn-sm" data-action="start-vocab-quiz" ${allVocab.length < 4 ? 'disabled' : ''}>
           ⚡ 단어 스피드 퀴즈
@@ -275,51 +327,8 @@ export function renderVocabView(state, vocabFilter) {
       </details>
     </section>
 
-    <section style="display:flex;flex-direction:column;gap:10px;">
-      ${
-        filtered.length === 0
-          ? `<div class="card"><p style="margin:0;color:var(--text-muted);">조건에 맞는 단어가 없습니다.</p></div>`
-          : filtered
-              .map((v) => {
-                const isDone = masteredSet.has(v.id);
-                return `
-                  <div class="phrase-card ${isDone ? 'vocab-mastered' : ''}">
-                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
-                      <div>
-                        <span style="font-size:1.15rem;font-weight:900;">${escapeHtml(v.word)}</span>
-                        ${v.pos ? `<span class="tag tag-xp" style="margin-left:6px;">${escapeHtml(v.pos)}</span>` : ''}
-                      </div>
-                      <div style="display:flex;gap:6px;flex-shrink:0;">
-                        <button class="btn ${isDone ? 'btn-primary' : 'btn-ghost'} btn-sm" data-action="toggle-vocab-mastered" data-id="${escapeHtml(v.id)}">
-                          ${isDone ? '✓ 암기완료' : '암기 체크'}
-                        </button>
-                        ${
-                          v.isCustom
-                            ? `<button class="btn btn-ghost btn-sm" data-action="delete-custom-vocab" data-id="${escapeHtml(v.id)}" title="삭제">🗑️</button>`
-                            : ''
-                        }
-                      </div>
-                    </div>
-                    ${state.settings.showKoreanPronunciation && v.pron ? `<div class="pron-hint">[${escapeHtml(v.pron)}]</div>` : ''}
-                    <div class="phrase-ko" style="font-size:1rem;">${escapeHtml(v.meaning)}</div>
-                    ${
-                      v.example
-                        ? `<div class="phrase-note">
-                            예문: ${escapeHtml(v.example)}
-                            ${v.exampleKo ? `<br/>해석: ${escapeHtml(v.exampleKo)}` : ''}
-                          </div>`
-                        : ''
-                    }
-                    <div style="display:flex;gap:8px;margin-top:4px;flex-wrap:wrap;">
-                      <button class="btn btn-secondary btn-sm" data-action="speak" data-text="${escapeHtml(v.word)}" data-rate="1">🔊 단어</button>
-                      <button class="btn btn-ghost btn-sm" data-action="speak" data-text="${escapeHtml(v.word)}" data-rate="0.7">🐢 천천히</button>
-                      ${v.example ? `<button class="btn btn-ghost btn-sm" data-action="speak" data-text="${escapeHtml(v.example)}" data-rate="1">🔊 예문</button>` : ''}
-                    </div>
-                  </div>
-                `;
-              })
-              .join('')
-      }
+    <section id="vocab-list" style="display:flex;flex-direction:column;gap:10px;">
+      ${renderVocabListItems(state, vocabFilter)}
     </section>
   `;
 }
@@ -378,11 +387,10 @@ export function renderReviewView(state) {
   `;
 }
 
-export function renderPhrasebookView(state, filter) {
+export function renderPhraseListItems(state, filter) {
   const { category = 'all', query = '' } = filter;
   const q = query.trim().toLowerCase();
   const favSet = new Set(state.favoritePhrases || []);
-
   const customList = (state.customPhrases || []).map((p) => ({ ...p, category: 'custom', isCustom: true }));
   const allItems = [...VANCOUVER_PHRASES, ...customList];
 
@@ -400,6 +408,49 @@ export function renderPhrasebookView(state, filter) {
     );
   });
 
+  if (filtered.length === 0) {
+    return `<div class="card"><p style="margin:0;color:var(--text-muted);">검색 조건에 맞는 표현이 없습니다.</p></div>`;
+  }
+
+  return filtered
+    .map(
+      (p) => `
+      <div class="phrase-card">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+          <div class="phrase-en">${escapeHtml(p.en)}</div>
+          <div style="display:flex;gap:6px;flex-shrink:0;">
+            <button class="btn btn-ghost btn-sm" data-action="toggle-fav" data-id="${escapeHtml(p.id)}" title="즐겨찾기">
+              ${favSet.has(p.id) ? '⭐' : '☆'}
+            </button>
+            ${
+              p.isCustom
+                ? `<button class="btn btn-ghost btn-sm" data-action="delete-custom-phrase" data-id="${escapeHtml(p.id)}" title="삭제">🗑️</button>`
+                : ''
+            }
+          </div>
+        </div>
+        ${
+          state.settings.showKoreanPronunciation && p.pron
+            ? `<div class="pron-hint">[${escapeHtml(p.pron)}]</div>`
+            : ''
+        }
+        <div class="phrase-ko">${escapeHtml(p.ko)}</div>
+        ${p.note ? `<div class="phrase-note">💡 ${escapeHtml(p.note)}</div>` : ''}
+        <div style="display:flex;gap:8px;margin-top:4px;">
+          <button class="btn btn-secondary btn-sm" data-action="speak" data-text="${escapeHtml(p.en)}" data-rate="1">🔊 듣기</button>
+          <button class="btn btn-ghost btn-sm" data-action="speak" data-text="${escapeHtml(p.en)}" data-rate="0.7">🐢 천천히</button>
+        </div>
+      </div>
+    `
+    )
+    .join('');
+}
+
+export function renderPhrasebookView(state, filter) {
+  const { category = 'all', query = '' } = filter;
+  const favSet = new Set(state.favoritePhrases || []);
+  const customList = (state.customPhrases || []).map((p) => ({ ...p, category: 'custom', isCustom: true }));
+
   const cats = [
     ...PHRASEBOOK_CATEGORIES,
     { id: 'favorites', label: `즐겨찾기 (${favSet.size})`, icon: '⭐' },
@@ -410,7 +461,7 @@ export function renderPhrasebookView(state, filter) {
     <section class="card">
       <h2 style="margin:0 0 6px;font-size:1.2rem;">🍁 밴쿠버 오프라인 생존 회화집</h2>
       <p style="margin:0 0 12px;color:var(--text-muted);font-size:0.88rem;">
-        비행기 안이나 인터넷이 끊긴 곳에서도 바로 열어서 원어민 발음으로 들을 수 있습니다. 나만의 표현도 추가해 보세요!
+        비행기 안이나 인터넷이 끊긴 곳에서도 바로 열어서 원어민 발음으로 들 수 있습니다. 나만의 표현도 추가해 보세요!
       </p>
       <input
         type="search"
@@ -445,43 +496,8 @@ export function renderPhrasebookView(state, filter) {
       </details>
     </section>
 
-    <section style="display:flex;flex-direction:column;gap:10px;">
-      ${
-        filtered.length === 0
-          ? `<div class="card"><p style="margin:0;color:var(--text-muted);">검색 조건에 맞는 표현이 없습니다.</p></div>`
-          : filtered
-              .map(
-                (p) => `
-              <div class="phrase-card">
-                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
-                  <div class="phrase-en">${escapeHtml(p.en)}</div>
-                  <div style="display:flex;gap:6px;flex-shrink:0;">
-                    <button class="btn btn-ghost btn-sm" data-action="toggle-fav" data-id="${escapeHtml(p.id)}" title="즐겨찾기">
-                      ${favSet.has(p.id) ? '⭐' : '☆'}
-                    </button>
-                    ${
-                      p.isCustom
-                        ? `<button class="btn btn-ghost btn-sm" data-action="delete-custom-phrase" data-id="${escapeHtml(p.id)}" title="삭제">🗑️</button>`
-                        : ''
-                    }
-                  </div>
-                </div>
-                ${
-                  state.settings.showKoreanPronunciation && p.pron
-                    ? `<div class="pron-hint">[${escapeHtml(p.pron)}]</div>`
-                    : ''
-                }
-                <div class="phrase-ko">${escapeHtml(p.ko)}</div>
-                ${p.note ? `<div class="phrase-note">💡 ${escapeHtml(p.note)}</div>` : ''}
-                <div style="display:flex;gap:8px;margin-top:4px;">
-                  <button class="btn btn-secondary btn-sm" data-action="speak" data-text="${escapeHtml(p.en)}" data-rate="1">🔊 듣기</button>
-                  <button class="btn btn-ghost btn-sm" data-action="speak" data-text="${escapeHtml(p.en)}" data-rate="0.7">🐢 천천히</button>
-                </div>
-              </div>
-            `
-              )
-              .join('')
-      }
+    <section id="phrase-list" style="display:flex;flex-direction:column;gap:10px;">
+      ${renderPhraseListItems(state, filter)}
     </section>
   `;
 }
